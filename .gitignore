@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code session artifacts
+.claude/
+
+# Panel output (when running the skill from inside this repo dir)
+panel-output/
+
+# OS / archive cruft
+*.bak
+*.log
