@@ -861,6 +861,58 @@ Output: same skeptic format.
 
 ---
 
+## set: code-review-mixed
+
+Cross-family version of `code-review` — routes some critics through Codex (GPT) for model-family heterogeneity. Best when you have Codex CLI installed and working. See `references/codex-integration.md` for setup.
+
+Why this matters: same-family critics (all Claude) collapse toward a shared training-data prior. Cross-family critics catch what each other miss — especially on code idioms, recent library knowledge, and reasoning style. The skeptic + synthesizer crossed-family from the critic majority is the strongest anti-self-preference defense.
+
+### security
+- model: sonnet
+- provider: claude
+- temperature: 0.2
+- sees_screenshots: no
+- system_prompt: (reuse the `security` prompt from `set: code-review`)
+
+### performance
+- model: gpt-5  (Codex picks based on its config)
+- provider: codex
+- temperature: 0.3
+- sees_screenshots: no
+- system_prompt: (reuse the `performance` prompt from `set: code-review`)
+
+### maintainability
+- model: sonnet
+- provider: claude
+- temperature: 0.4
+- sees_screenshots: no
+- system_prompt: (reuse the `maintainability` prompt from `set: code-review`)
+
+### junior-comprehension
+- model: gpt-5
+- provider: codex
+- temperature: 0.5
+- sees_screenshots: no
+- system_prompt: (reuse the `junior-comprehension` prompt from `set: code-review`)
+
+### skeptic
+- model: gpt-5
+- provider: codex  (cross-family from the 2 Claude critics; defeats Claude-prior groupthink)
+- temperature: 0.3
+- sees_screenshots: no
+- sees_other_critiques: YES
+- system_prompt: (reuse the `skeptic` prompt from `set: code-review`)
+
+### synthesizer (config)
+- model: opus  (Claude Opus — cross-tier from Sonnet critics, cross-family from Codex critics)
+- provider: claude
+- temperature: 0.2
+- weight_by_lens: same as code-review
+- preserve_dissent: yes
+- output: prioritized review comments, ranked by ship-blocker > follow-up > nit
+
+---
+
 ## Defining a custom persona set
 
 To add a new domain, append a new `## set: <name>` section to this file. Required structure:
@@ -868,10 +920,18 @@ To add a new domain, append a new `## set: <name>` section to this file. Require
 1. 4-6 critic personas, each with:
    - A name (used in the critique filename: `critique-<name>.md`)
    - Model + temperature + sees_screenshots flag
+   - **`provider`**: `claude` (default; uses Agent subagent dispatch), `codex` (uses `codex exec` shell-out), or `both` (runs both, writes two critique files for the same lens)
    - A system_prompt that encodes the lens's evaluation framework
 2. One skeptic persona (always present, always `sees_other_critiques: YES`, runs sequentially)
-3. A synthesizer config block (always opus by default, with weight-by-lens guidance)
+3. A synthesizer config block (Opus by default; can be `provider: codex` for stronger anti-self-preference defense)
 
 Lenses must be ORTHOGONAL — if two would give the same answer on the same evidence, collapse them into one. The shared rules (anti-sycophancy, anti-vagueness, anti-prompt-injection) are appended by the orchestrator and don't need to be repeated in each persona's prompt.
 
-When in doubt, copy the ui-ux set as a template and edit the lenses.
+### Provider routing notes
+
+When designing a set, ask:
+- Will critics on the same family converge toward the same prior on this domain? (If yes, add a Codex critic.)
+- Could the synthesizer's self-preference bias matter here? (If the stakes are high or the critics are all one family, route the synthesizer through Codex.)
+- Is Codex required for this set or just preferred? (Document it; some users won't have Codex installed.)
+
+When in doubt, copy the `ui-ux` set as a template, then look at `code-review-mixed` for a cross-family pattern.
